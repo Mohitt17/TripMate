@@ -1,180 +1,393 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 
-import { ExternalLink } from '@/components/external-link';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { PlaceCard } from '@/components/places/PlaceCard';
+import {
+  categories,
+  mockPlaces,
+  type Category,
+  type Place,
+} from '@/features/places/mockPlaces';
 import { useTheme } from '@/hooks/use-theme';
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
+export default function ExploreScreen() {
   const theme = useTheme();
+  const router = useRouter();
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] =
+    useState<Category>('All');
+
+  // Reserved for future API integration.
+  const [isLoading] = useState(false);
+  const [error] = useState<string | null>(null);
+
+  // Search and category filtering are handled in one place.
+  const filteredPlaces = useMemo(() => {
+    return mockPlaces.filter((place) => {
+      const matchesCategory =
+        selectedCategory === 'All' ||
+        place.category === selectedCategory;
+
+      const matchesSearch = place.name
+        .toLowerCase()
+        .includes(search.trim().toLowerCase());
+
+      return matchesCategory && matchesSearch;
+    });
+  }, [search, selectedCategory]);
+
+  const handlePlacePress = (place: Place) => {
+    const destination = {
+      pathname: '/place/[id]',
+      params: { id: place.id },
+    } as unknown as Href;
+
+    router.push(destination);
+  };
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
+    <ThemedView style={styles.screen}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <ThemedText style={styles.eyebrow}>
+              FIND YOUR NEXT ADVENTURE
+            </ThemedText>
+
+            <ThemedText style={styles.heading}>
+              Explore Places
+            </ThemedText>
+
+            <ThemedText
+              themeColor="textSecondary"
+              style={styles.subtitle}
+            >
+              Discover amazing places for your next journey.
+            </ThemedText>
+          </View>
+
+          <View style={styles.headerIcon}>
+            <ThemedText style={styles.globeIcon}>🌍</ThemedText>
+          </View>
+        </View>
+
+        {/* Search */}
+        <View
+          style={[
+            styles.searchContainer,
+            { backgroundColor: theme.backgroundElement },
+          ]}
+        >
+          <ThemedText style={styles.searchIcon}>⌕</ThemedText>
+
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search places..."
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.searchInput, { color: theme.text }]}
+            returnKeyType="search"
+            accessibilityLabel="Search places"
+          />
+
+          {search.length > 0 && (
+            <Pressable
+              onPress={() => setSearch('')}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
+              <ThemedText
+                style={[
+                  styles.clearButton,
+                  { color: theme.textSecondary },
+                ]}
+              >
+                ✕
+              </ThemedText>
+            </Pressable>
+          )}
+        </View>
+
+        {/* Categories */}
+        <View style={styles.categorySection}>
+          <ThemedText style={styles.sectionHeading}>
+            Categories
           </ThemedText>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryList}
+          >
+            {categories.map((category) => {
+              const isSelected = selectedCategory === category;
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+              return (
+                <Pressable
+                  key={category}
+                  onPress={() => setSelectedCategory(category)}
+                  style={[
+                    styles.categoryChip,
+                    {
+                      backgroundColor: isSelected
+                        ? '#2878E5'
+                        : theme.backgroundElement,
+                    },
+                  ]}
+                >
+                  <ThemedText
+                    style={{
+                      color: isSelected ? '#FFFFFF' : theme.text,
+                      fontWeight: isSelected ? '700' : '500',
+                      fontSize: 13,
+                    }}
+                  >
+                    {category}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
+        {/* Places heading */}
+        <View style={styles.placesHeader}>
+          <View>
+            <ThemedText style={styles.sectionHeading}>
+              Discover Places
+            </ThemedText>
+
+            <ThemedText
+              themeColor="textSecondary"
+              style={styles.resultsText}
+            >
+              {filteredPlaces.length} places found
+            </ThemedText>
+          </View>
+        </View>
+
+        {/* Loading State */}
+        {isLoading && (
+          <View style={styles.stateContainer}>
+            <ActivityIndicator size="large" color="#2878E5" />
+            <ThemedText themeColor="textSecondary">
+              Finding amazing places...
+            </ThemedText>
+          </View>
+        )}
+
+        {/* Error State */}
+        {!isLoading && error !== null && (
+          <View style={styles.stateContainer}>
+            <ThemedText style={styles.stateIcon}>⚠️</ThemedText>
+            <ThemedText style={styles.stateTitle}>
+              Something went wrong
+            </ThemedText>
+            <ThemedText themeColor="textSecondary">
+              {error}
+            </ThemedText>
+          </View>
+        )}
+
+        {/* Empty State */}
+        {!isLoading && error === null && filteredPlaces.length === 0 && (
+          <View
+            style={[
+              styles.emptyContainer,
+              { backgroundColor: theme.backgroundElement },
+            ]}
+          >
+            <ThemedText style={styles.stateIcon}>🔎</ThemedText>
+
+            <ThemedText style={styles.stateTitle}>
+              No places found
+            </ThemedText>
+
+            <ThemedText
+              themeColor="textSecondary"
+              style={styles.emptyDescription}
+            >
+              Try another search or select a different category.
+            </ThemedText>
+
+            <Pressable
+              onPress={() => {
+                setSearch('');
+                setSelectedCategory('All');
+              }}
+              style={styles.resetButton}
+            >
+              <ThemedText style={styles.resetButtonText}>
+                Clear Filters
               </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
+            </Pressable>
+          </View>
+        )}
+
+        {/* Places List */}
+        {!isLoading && error === null && filteredPlaces.length > 0 && (
+          <View style={styles.placesList}>
+            {filteredPlaces.map((place) => (
+              <PlaceCard
+                key={place.id}
+                place={place}
+                onPress={handlePlacePress}
               />
-            </ThemedView>
-          </Collapsible>
-
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
+  screen: {
     flex: 1,
   },
-  contentContainer: {
+ scrollContent: {
+  width: '100%',
+  maxWidth: 840,
+  alignSelf: 'center',
+  paddingHorizontal: 20,
+  paddingTop: 24,
+  paddingBottom: 110,
+},
+  header: {
     flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
-    gap: Spacing.three,
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
+    marginBottom: 25,
   },
-  centerText: {
+  eyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 2,
+    color: '#2878E5',
+    marginBottom: 7,
+  },
+  heading: {
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+  },
+  subtitle: {
+    fontSize: 13,
+    marginTop: 7,
+  },
+  headerIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: '#E4EEFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  globeIcon: {
+    fontSize: 27,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 15,
+    paddingHorizontal: 15,
+    height: 54,
+    marginBottom: 28,
+  },
+  searchIcon: {
+    fontSize: 25,
+    marginRight: 10,
+    color: '#2878E5',
+  },
+  searchInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: 14,
+  },
+  clearButton: {
+    fontSize: 18,
+    padding: 5,
+  },
+  categorySection: {
+    marginBottom: 28,
+  },
+  sectionHeading: {
+    fontSize: 19,
+    fontWeight: '700',
+    marginBottom: 14,
+  },
+  categoryList: {
+    gap: 9,
+    paddingRight: 10,
+  },
+  categoryChip: {
+    paddingHorizontal: 17,
+    paddingVertical: 10,
+    borderRadius: 25,
+  },
+  placesHeader: {
+    marginBottom: 17,
+  },
+  resultsText: {
+    fontSize: 12,
+    marginTop: -8,
+  },
+  placesList: {
+    gap: 0,
+  },
+  stateContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 45,
+    gap: 12,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 35,
+    borderRadius: 18,
+  },
+  stateIcon: {
+    fontSize: 38,
+    marginBottom: 5,
+  },
+  stateTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  emptyDescription: {
     textAlign: 'center',
+    fontSize: 13,
+    marginTop: 5,
+    lineHeight: 20,
   },
-  pressed: {
-    opacity: 0.7,
+  resetButton: {
+    backgroundColor: '#2878E5',
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: 22,
+    marginTop: 15,
   },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+  resetButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
   },
 });
